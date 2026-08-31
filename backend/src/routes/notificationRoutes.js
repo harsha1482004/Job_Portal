@@ -1,26 +1,10 @@
-const express =
-require("express");
+const express = require("express");
+const router = express.Router();
 
-const router =
-express.Router();
+const protect = require("../middleware/authMiddleware");
 
-const protect =
-require("../middleware/authMiddleware");
+const {  getNotifications} = require("../controllers/notificationController");
 
-const {
+router.get("/",protect,getNotifications);
 
-    getNotifications
-
-} =
-require(
-"../controllers/notificationController"
-);
-
-router.get(
-    "/",
-    protect,
-    getNotifications
-);
-
-module.exports =
-router;
+module.exports = router;

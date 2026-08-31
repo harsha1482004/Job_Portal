@@ -22,9 +22,15 @@ require(
 "../middleware/authMiddleware"
 );
 
+const recruiterOnly =
+require(
+"../middleware/recuiterMiddleware"
+);
+
 router.post(
     "/schedule",
     protect,
+    recruiterOnly,
     scheduleInterview
 );
 

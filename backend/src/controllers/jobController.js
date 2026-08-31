@@ -1,4 +1,5 @@
 const Job = require("../models/Job");
+const User = require("../models/User");
 
 exports.createJob = async (req, res) => {
 
@@ -11,6 +12,13 @@ exports.createJob = async (req, res) => {
       salary,
       description
     } = req.body;
+
+    if (!title || !company || !location || !salary || !description) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required"
+      });
+    }
 
     const job = await Job.create({
       title,
@@ -45,7 +53,10 @@ exports.getJobs = async (req, res) => {
         const keyword = req.query.keyword || "";
         const location = req.query.location || "";
 
-        const jobs = await Job.find({
+        const page = Math.max(parseInt(req.query.page) || 1, 1);
+        const limit = Math.max(parseInt(req.query.limit) || 10, 1);
+
+        const filter = {
             title: {
                 $regex: keyword,
                 $options: "i"
@@ -54,11 +65,21 @@ exports.getJobs = async (req, res) => {
               $regex: location,
               $options: "i"
             }
-        }).sort({ salary: -1 });
+        };
+
+        const total = await Job.countDocuments(filter);
+
+        const jobs = await Job.find(filter)
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit);
 
         res.json({
             success: true,
-            jobs
+            jobs,
+            page,
+            totalPages: Math.max(Math.ceil(total / limit), 1),
+            totalJobs: total
         });
 
     } catch (error) {
@@ -76,7 +97,17 @@ exports.getSingleJob = async (req, res) => {
 
   try {
 
-    const job = await Job.findById(req.params.id);
+    const job = await Job.findById(req.params.id).populate(
+      "createdBy",
+      "name email"
+    );
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
+    }
 
     res.json({
       success: true,
@@ -98,11 +129,40 @@ exports.updateJob = async (req, res) => {
 
   try {
 
-    const job = await Job.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
+    const job = await Job.findById(req.params.id);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
+    }
+
+    if (
+      job.createdBy.toString() !== req.user.id &&
+      req.user.role !== "admin"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to update this job"
+      });
+    }
+
+    const allowedUpdates = [
+      "title",
+      "company",
+      "location",
+      "salary",
+      "description"
+    ];
+
+    allowedUpdates.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        job[field] = req.body[field];
+      }
+    });
+
+    await job.save();
 
     res.json({
       success: true,
@@ -125,7 +185,26 @@ exports.deleteJob = async (req, res) => {
 
   try {
 
-    await Job.findByIdAndDelete(req.params.id);
+    const job = await Job.findById(req.params.id);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
+    }
+
+    if (
+      job.createdBy.toString() !== req.user.id &&
+      req.user.role !== "admin"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to delete this job"
+      });
+    }
+
+    await job.deleteOne();
 
     res.json({
       success: true,
@@ -148,8 +227,8 @@ exports.getMyJobs = async (req, res) => {
     try {
 
         const jobs = await Job.find({
-            recruiter: req.user.id
-        });
+            createdBy: req.user.id
+        }).sort({ createdAt: -1 });
 
         res.json({
             success: true,
@@ -169,41 +248,86 @@ exports.getMyJobs = async (req, res) => {
 
 exports.saveJob = async (req, res) => {
 
-    const user = await User.findById(
-        req.user.id
-    );
+  try {
 
-    if (
-        !user.savedJobs.includes(
-            req.params.id
-        )
-    ) {
-        user.savedJobs.push(
-            req.params.id
-        );
+    const job = await Job.findById(req.params.id);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
     }
+
+    const user = await User.findById(req.user.id);
+
+    if (!user.savedJobs.includes(req.params.id)) {
+      user.savedJobs.push(req.params.id);
+      await user.save();
+    }
+
+    res.json({
+      success: true,
+      message: "Job Saved"
+    });
+
+  } catch (error) {
+
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+
+  }
+
+};
+
+exports.unsaveJob = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    user.savedJobs = user.savedJobs.filter(
+      (jobId) => jobId.toString() !== req.params.id
+    );
 
     await user.save();
 
     res.json({
-        success: true,
-        message: "Job Saved"
+      success: true,
+      message: "Job Removed From Saved"
     });
+
+  } catch (error) {
+
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+
+  }
 
 };
 
-exports.getSavedJobs = async (
-    req,
-    res
-) => {
+exports.getSavedJobs = async (req, res) => {
 
-    const user = await User.findById(
-        req.user.id
-    ).populate("savedJobs");
+  try {
+
+    const user = await User.findById(req.user.id).populate("savedJobs");
 
     res.json({
-        success: true,
-        jobs: user.savedJobs
+      success: true,
+      jobs: user.savedJobs
     });
+
+  } catch (error) {
+
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+
+  }
 
 };

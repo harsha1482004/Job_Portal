@@ -1,10 +1,22 @@
 const Application = require("../models/Application");
+const Job = require("../models/Job");
+
+const VALID_STATUSES = ["Pending", "Accepted", "Rejected"];
 
 exports.applyJob = async (req, res) => {
 
   try {
 
     const jobId = req.params.id;
+
+    const job = await Job.findById(jobId);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
+    }
 
     const alreadyApplied =
       await Application.findOne({
@@ -76,11 +88,30 @@ exports.getApplicants =
 
   try {
 
+    const job = await Job.findById(req.params.id);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
+    }
+
+    if (
+      job.createdBy.toString() !== req.user.id &&
+      req.user.role !== "admin"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to view applicants for this job"
+      });
+    }
+
     const applications =
       await Application.find({
         job: req.params.id
       })
-      .populate("applicant");
+      .populate("applicant", "-password");
 
     res.json({
       success: true,
@@ -101,19 +132,54 @@ exports.getApplicants =
 exports.updateStatus =
 async (req, res) => {
 
-    const application =
-    await Application.findById(
-        req.params.id
-    );
+  try {
 
-    application.status =
-    req.body.status;
+    const { status } = req.body;
+
+    if (!VALID_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status value"
+      });
+    }
+
+    const application =
+      await Application.findById(req.params.id)
+        .populate("job");
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Application not found"
+      });
+    }
+
+    if (
+      application.job.createdBy.toString() !== req.user.id &&
+      req.user.role !== "admin"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to update this application"
+      });
+    }
+
+    application.status = status;
 
     await application.save();
 
     res.json({
-        success: true,
-        application
+      success: true,
+      application
     });
+
+  } catch (error) {
+
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+
+  }
 
 };
