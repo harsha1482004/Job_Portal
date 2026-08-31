@@ -1,76 +1,74 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
+import Loader from "../components/Loader";
+import ErrorMessage from "../components/ErrorMessage";
 
 function Profile() {
 
     const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
     useEffect(() => {
-
         getProfile();
-
     }, []);
 
-   const getProfile = async () => {
+    const getProfile = async () => {
 
-    try {
+        try {
 
-        const token =
-            localStorage.getItem("token");
+            setLoading(true);
+            setError("");
 
-        const res = await api.get(
-            "/users/profile",
-            {
-                headers: {
-                    Authorization:
-                        `Bearer ${token}`
-                }
-            }
-        );
+            const res = await api.get("/users/profile");
 
-        setUser(res.data.user);
+            setUser(res.data.user);
 
-    } catch (error) {
+        } catch (err) {
 
-        console.log(error);
+            setError(
+                err.response?.data?.message || "Failed to load profile"
+            );
 
-    }
+        } finally {
+            setLoading(false);
+        }
 
-};
+    };
 
-    if (!user) {
+    if (loading) return <Loader />;
 
-        return <h2>Loading...</h2>;
-
-    }
+    if (error) return <ErrorMessage message={error} />;
 
     return (
 
-        <div>
+        <div className="container">
 
-            <h1>My Profile</h1>
+            <div className="form-card">
 
-            <h3>Name: {user.name}</h3>
+                <h1>My Profile</h1>
 
-            <h3>Email: {user.email}</h3>
+                <p><strong>Name:</strong> {user.name}</p>
 
-            <h3>Role: {user.role}</h3>
+                <p><strong>Email:</strong> {user.email}</p>
 
-            <h3>Education: {user.education}</h3>
+                <p><strong>Role:</strong> {user.role}</p>
 
-            <h3>Bio: {user.bio}</h3>
+                <p><strong>Education:</strong> {user.education || "Not set"}</p>
 
-            <h3>
-                Skills:
-                {
-                    user.skills?.join(", ")
-                }
-            </h3>
+                <p><strong>Bio:</strong> {user.bio || "Not set"}</p>
 
-            <Link to="/edit-profile">
-                Edit Profile
-            </Link>
+                <p>
+                    <strong>Skills:</strong>{" "}
+                    {user.skills?.length ? user.skills.join(", ") : "Not set"}
+                </p>
+
+                <Link className="btn btn-secondary" to="/edit-profile">
+                    Edit Profile
+                </Link>
+
+            </div>
 
         </div>
 

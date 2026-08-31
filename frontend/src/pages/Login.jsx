@@ -1,95 +1,104 @@
 import { useState, useContext } from "react";
-import {AuthContext} from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
+import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
 
 function Login() {
+  const navigate = useNavigate();
 
-    const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const { login } = useContext(AuthContext);
 
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const { login } = useContext(AuthContext);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
+  const [showPassword, setShowPassword] = useState(false)
 
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+  const handleLogin = async (e) => {
+    e.preventDefault();
 
-    const handleLogin = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        try {
+      const res = await api.post("/users/login", {
+        email,
+        password,
+      });
 
-            setLoading(true);
-            setError("");
+      login(res.data.user, res.data.token);
 
-            const res = await api.post(
-                "/users/login",
-                {
-                    email,
-                    password
-                }
-            );
+      if (res.data.user.role === "student") {
+        navigate("/student-dashboard");
+      } else if (res.data.user.role === "recruiter") {
+        navigate("/recruiter-dashboard");
+      } else {
+        navigate("/");
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "Login Failed");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            login(res.data.user, res.data.token);
+  return (
+    <div className="container">
+      <div className="form-card">
+        <h1>Login</h1>
 
-            if (res.data.user.role === "student") {
-              navigate("/student-dashboard");
-            } else if (res.data.user.role === "recruiter") {
-              navigate("/recruiter-dashboard");
-            }
+        {error && <p className="form-error">{error}</p>}
 
-            console.log(res.data);
+        <form onSubmit={handleLogin}>
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
 
-        } catch (err) {
-
-            setError(
-                err.response?.data?.message ||
-                "Login Failed"
-            );
-
-        } finally {
-
-            setLoading(false);
-
-        }
-
-    };
-
-    return (
-
-        <div>
-
-            {error && <p>{error}</p>}
-
+          <div style={{ position: "relative", width: "100%" }}>
             <input
-                placeholder="Email"
-                onChange={(e) =>
-                    setEmail(e.target.value)
-                }
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              style={{
+                width: "100%",
+                paddingRight: "40px",
+                boxSizing: "border-box",
+              }}
             />
 
-            <input
-                type="password"
-                placeholder="Password"
-                onChange={(e) =>
-                    setPassword(e.target.value)
-                }
-            />
-
-            <button
-                onClick={handleLogin}
-                disabled={loading}
+            <span
+              onClick={() => setShowPassword(!showPassword)}
+              style={{
+                position: "absolute",
+                right: "12px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                cursor: "pointer",
+                fontSize: "18px",
+              }}
             >
-                {
-                    loading
-                    ? "Logging In..."
-                    : "Login"
-                }
-            </button>
+              {showPassword ? "🙈" : "👁️"}
+            </span>
+          </div>
 
-        </div>
+          <button className="btn btn-primary" type="submit" disabled={loading}>
+            {loading ? "Logging In..." : "Login"}
+          </button>
+        </form>
 
-    );
+        <p className="form-hint">
+          Don't have an account? <Link to="/register">Register</Link>
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export default Login;

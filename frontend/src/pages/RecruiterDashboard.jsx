@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import DashboardCard from "../components/DashboardCard";
 import Loader from "../components/Loader";
 import ErrorMessage from "../components/ErrorMessage";
@@ -13,282 +15,242 @@ function RecruiterDashboard() {
     const [salary, setSalary] = useState("");
     const [description, setDescription] = useState("");
     const [interviews, setInterviews] = useState([]);
-    const [loading, setLoading] =useState(true);
+    const [myJobs, setMyJobs] = useState([]);
+    const [creating, setCreating] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    
-    const [stats, setStats] = useState({
-        totalJobs: 0,
-        totalApplications: 0,
-        totalInterviews: 0
-    });
 
-    const fetchInterviews = async () => {
+    // NOTE: previously the useEffect that kicks this off was nested
+    // *inside* fetchInterviews itself, so it never actually ran on
+    // mount and this page was stuck on the loading spinner forever.
+    useEffect(() => {
+        fetchDashboardData();
+    }, []);
+
+    const fetchDashboardData = async () => {
 
         try {
 
-            const token =
-                localStorage.getItem(
-                    "token"
-                );
+            setLoading(true);
+            setError("");
 
-            const res =
-                await api.get(
-                    "/interviews/recruiter",
-                    {
-                        headers: {
-                            Authorization: token
-                        }
-                    }
-                );
+            const [interviewsRes, jobsRes] = await Promise.all([
+                api.get("/interviews/recruiter"),
+                api.get("/jobs/my-jobs")
+            ]);
 
-            setInterviews(
-                res.data.interviews || []
+            setInterviews(interviewsRes.data.interviews || []);
+            setMyJobs(jobsRes.data.jobs || []);
+
+        }
+
+        catch (err) {
+            setError(
+                err.response?.data?.message || "Failed to load dashboard"
             );
-
-            setStats(prev => ({
-                ...prev,
-                totalInterviews:
-                    res.data.interviews?.length || 0
-            }));
-
-            setLoading(false);
-
         }
 
-        catch (error) {
-
-            console.log(error);
-
-            setError(error.message);
-
+        finally {
             setLoading(false);
-
         }
-        useEffect(() => {
-
-            fetchInterviews();
-
-        }, []);
     };
 
+    const deleteJob = async (jobId) => {
 
-    const createJob = async () => {
+        if (!window.confirm("Delete this job posting? This cannot be undone.")) {
+            return;
+        }
+
+        try {
+            await api.delete(`/jobs/${jobId}`);
+            setMyJobs((prev) => prev.filter((job) => job._id !== jobId));
+            toast.success("Job Deleted");
+        } catch (err) {
+            toast.error(
+                err.response?.data?.message || "Failed to delete job"
+            );
+        }
+    };
+
+    const createJob = async (e) => {
+
+        e.preventDefault();
+
+        if (!title || !company || !location || !salary || !description) {
+            toast.error("Please fill in all fields");
+            return;
+        }
 
         try {
 
-            const token =
-                localStorage.getItem("token");
+            setCreating(true);
 
-            const res = await api.post(
-                "/jobs/create",
-                {
-                    title,
-                    company,
-                    location,
-                    salary,
-                    description
-                },
-                {
-                    headers: {
-                        Authorization: token
-                    }
-                }
+            await api.post("/jobs/create", {
+                title,
+                company,
+                location,
+                salary,
+                description
+            });
+
+            toast.success("Job Created Successfully");
+
+            setTitle("");
+            setCompany("");
+            setLocation("");
+            setSalary("");
+            setDescription("");
+
+            fetchDashboardData();
+
+        } catch (err) {
+
+            toast.error(
+                err.response?.data?.message || "Error Creating Job"
             );
 
-            alert("Job Created Successfully");
-
-            console.log(res.data);
-
-        } catch (error) {
-            setError(
-                error.message
-            );
-
-            setLoading(false);
-
-            console.log(error);
-
-            alert("Error Creating Job");
-
+        } finally {
+            setCreating(false);
         }
 
     };
 
     if (loading) {
-
         return <Loader />;
-
     }
 
     if (error) {
-
         return (
             <ErrorMessage
                 message={error}
             />
         );
-
     }
 
     return (
 
-        <div>
+        <div className="container">
 
             <h1>Recruiter Dashboard</h1>
 
-            <input
-                type="text"
-                placeholder="Job Title"
-                onChange={(e) =>
-                    setTitle(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <input
-                type="text"
-                placeholder="Company"
-                onChange={(e) =>
-                    setCompany(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <input
-                type="text"
-                placeholder="Location"
-                onChange={(e) =>
-                    setLocation(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <input
-                type="number"
-                placeholder="Salary"
-                onChange={(e) =>
-                    setSalary(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <textarea
-                placeholder="Description"
-                onChange={(e) =>
-                    setDescription(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <button onClick={createJob}>
-                Create Job
-            </button>
-
             <div className="dashboard-cards">
 
-                <div className="card">
-                    <h3>Total Jobs</h3>
-                    <p>{stats.totalJobs}</p>
-                </div>
-
-                <div className="card">
-                    <h3>Applications</h3>
-                    <p>{stats.totalApplications}</p>
-                </div>
-
-                <div className="card">
-                    <h3>Interviews</h3>
-                    <p>{stats.totalInterviews}</p>
-                </div>
-
-                <div>
-                    Jobs Created
-                </div>
-
-                <div>
-                    Applications
-                </div>
-
-                <div>
-                    Accepted
-                </div>
-
-                <div>
-                    Rejected
-                </div>
-
                 <DashboardCard
-                    title="Jobs Created"
-                    value="8"
-                />
-
-                <DashboardCard
-                    title="Applications"
-                    value="20"
+                    title="Jobs Posted"
+                    value={myJobs.length}
                 />
 
                 <DashboardCard
                     title="Interviews"
-                    value={
-                        interviews.length
-                    }
+                    value={interviews.length}
                 />
 
-                <h2>
+            </div>
 
-                    Upcoming Interviews
+            <div className="form-card">
 
-                </h2>
+                <h2>Post a New Job</h2>
 
-                {
-                    interviews.map(
+                <form onSubmit={createJob}>
 
-                        interview => (
+                    <input
+                        type="text"
+                        placeholder="Job Title"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                    />
 
-                            <div
-                                key={
-                                    interview._id
-                                }
-                            >
+                    <input
+                        type="text"
+                        placeholder="Company"
+                        value={company}
+                        onChange={(e) => setCompany(e.target.value)}
+                    />
 
-                                <h4>
+                    <input
+                        type="text"
+                        placeholder="Location"
+                        value={location}
+                        onChange={(e) => setLocation(e.target.value)}
+                    />
 
-                                    {
-                                        interview.candidate
-                                            ?.name
-                                    }
+                    <input
+                        type="number"
+                        placeholder="Salary"
+                        value={salary}
+                        onChange={(e) => setSalary(e.target.value)}
+                    />
 
-                                </h4>
+                    <textarea
+                        placeholder="Description"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
 
-                                <p>
+                    <button
+                        className="btn btn-primary"
+                        type="submit"
+                        disabled={creating}
+                    >
+                        {creating ? "Creating..." : "Create Job"}
+                    </button>
 
-                                    {
-                                        interview.date
-                                    }
-
-                                </p>
-
-                                <p>
-
-                                    {
-                                        interview.time
-                                    }
-
-                                </p>
-
-                            </div>
-
-                        )
-
-                    )
-                }
+                </form>
 
             </div>
+
+            <h2>Your Job Postings</h2>
+
+            {myJobs.length === 0 && (
+                <p className="empty-state">You haven't posted any jobs yet.</p>
+            )}
+
+            {myJobs.map((job) => (
+                <div className="list-item job-manage-row" key={job._id}>
+                    <div>
+                        <h4>{job.title}</h4>
+                        <p>{job.location} &middot; ₹{job.salary?.toLocaleString()}</p>
+                    </div>
+                    <div className="job-card-actions">
+                        <Link
+                            className="btn btn-outline btn-sm"
+                            to={`/jobs/${job._id}/applicants`}
+                        >
+                            View Applicants
+                        </Link>
+                        <Link
+                            className="btn btn-outline btn-sm"
+                            to={`/edit-job/${job._id}`}
+                        >
+                            Edit
+                        </Link>
+                        <button
+                            className="btn btn-outline btn-sm"
+                            onClick={() => deleteJob(job._id)}
+                        >
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            ))}
+
+            <h2>Upcoming Interviews</h2>
+
+            {interviews.length === 0 && (
+                <p className="empty-state">No interviews scheduled yet.</p>
+            )}
+
+            {
+                interviews.map(
+                    interview => (
+                        <div className="list-item" key={interview._id}>
+                            <h4>{interview.candidate?.name}</h4>
+                            <p>{interview.date}</p>
+                            <p>{interview.time}</p>
+                        </div>
+                    )
+                )
+            }
 
         </div>
 

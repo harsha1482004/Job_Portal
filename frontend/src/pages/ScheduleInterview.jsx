@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "react-toastify";
 import api from "../services/api";
 
 function ScheduleInterview() {
@@ -13,6 +14,8 @@ function ScheduleInterview() {
         meetingLink: ""
 
     });
+
+    const [submitting, setSubmitting] = useState(false);
 
     const handleChange = (e) => {
 
@@ -31,111 +34,110 @@ function ScheduleInterview() {
 
         try {
 
-            const token =
-                localStorage.getItem("token");
+            setSubmitting(true);
 
-            const res =
-                await api.post(
+            const res = await api.post(
+                "/interviews/schedule",
+                formData
+            );
 
-                    "/interviews/schedule",
+            toast.success(res.data.message || "Interview Scheduled");
 
-                    formData,
-
-                    {
-                        headers: {
-                            Authorization:
-                                `Bearer ${token}`
-                        }
-                    }
-                );
-
-            alert(res.data.message);
+            setFormData({
+                candidateId: "",
+                jobId: "",
+                date: "",
+                time: "",
+                mode: "Online",
+                meetingLink: ""
+            });
 
         }
 
-        catch (error) {
+        catch (err) {
 
-            console.log(error);
+            toast.error(
+                err.response?.data?.message || "Failed to schedule interview"
+            );
 
+        } finally {
+            setSubmitting(false);
         }
 
     };
 
     return (
 
-        <div>
+        <div className="container">
 
-            <h1>Schedule Interview</h1>
+            <div className="form-card">
 
-            <form onSubmit={handleSubmit}>
+                <h1>Schedule Interview</h1>
 
-                <input
-                    type="text"
-                    name="candidateId"
-                    placeholder="Candidate ID"
-                    onChange={handleChange}
-                />
+                <form onSubmit={handleSubmit}>
 
-                <br />
+                    <input
+                        type="text"
+                        name="candidateId"
+                        placeholder="Candidate ID"
+                        value={formData.candidateId}
+                        onChange={handleChange}
+                        required
+                    />
 
-                <input
-                    type="text"
-                    name="jobId"
-                    placeholder="Job ID"
-                    onChange={handleChange}
-                />
+                    <input
+                        type="text"
+                        name="jobId"
+                        placeholder="Job ID"
+                        value={formData.jobId}
+                        onChange={handleChange}
+                        required
+                    />
 
-                <br />
+                    <input
+                        type="date"
+                        name="date"
+                        value={formData.date}
+                        onChange={handleChange}
+                        required
+                    />
 
-                <input
-                    type="date"
-                    name="date"
-                    onChange={handleChange}
-                />
+                    <input
+                        type="time"
+                        name="time"
+                        value={formData.time}
+                        onChange={handleChange}
+                        required
+                    />
 
-                <br />
+                    <select
+                        name="mode"
+                        value={formData.mode}
+                        onChange={handleChange}
+                    >
+                        <option value="Online">Online</option>
+                        <option value="Offline">Offline</option>
+                    </select>
 
-                <input
-                    type="time"
-                    name="time"
-                    onChange={handleChange}
-                />
+                    <input
+                        type="text"
+                        name="meetingLink"
+                        placeholder="Meeting Link (optional)"
+                        value={formData.meetingLink}
+                        onChange={handleChange}
+                    />
 
-                <br />
+                    <button
+                        className="btn btn-primary"
+                        type="submit"
+                        disabled={submitting}
+                    >
+                        {submitting ? "Scheduling..." : "Schedule"}
+                    </button>
 
-                <select
-                    name="mode"
-                    onChange={handleChange}
-                >
+                </form>
 
-                    <option>
-                        Online
-                    </option>
-
-                    <option>
-                        Offline
-                    </option>
-
-                </select>
-
-                <br />
-
-                <input
-                    type="text"
-                    name="meetingLink"
-                    placeholder="Meeting Link"
-                    onChange={handleChange}
-                />
-
-                <br />
-
-                <button>
-
-                    Schedule
-
-                </button>
-
-            </form>
+            </div>
 
         </div>
 

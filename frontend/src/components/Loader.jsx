@@ -1,24 +1,9 @@
 function Loader() {
-
     return (
-
-        <div
-            style={{
-                textAlign: "center",
-                marginTop: "50px"
-            }}
-        >
-
-            <h2>
-
-                Loading...
-
-            </h2>
-
+        <div className="loader">
+            <div className="spinner" />
         </div>
-
     );
-
 }
 
 export default Loader;

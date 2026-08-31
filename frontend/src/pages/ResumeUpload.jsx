@@ -1,80 +1,61 @@
 import { useState } from "react";
+import { toast } from "react-toastify";
 import api from "../services/api";
 
 function ResumeUpload() {
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
-    const [file, setFile] = useState(null);
+  const uploadResume = async () => {
+    if (!file) {
+      toast.error("Please choose a file first");
+      return;
+    }
 
-    const uploadResume = async () => {
+    try {
+      setUploading(true);
 
-        try {
+      const formData = new FormData();
+      formData.append("resume", file);
 
-            const token =
-                localStorage.getItem("token");
+      await api.post("/users/upload-resume", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
 
-            const formData =
-                new FormData();
+      toast.success("Resume Uploaded Successfully");
+      setFile(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Upload Failed");
+    } finally {
+      setUploading(false);
+    }
+  };
 
-            formData.append(
-                "resume",
-                file
-            );
+  return (
+    <div className="container">
+      <div className="form-card">
+        <h2>Upload Resume</h2>
 
-            const res =
-                await api.post(
-                    "/users/upload-resume",
-                    formData,
-                    {
-                        headers: {
-                            Authorization: token
-                        }
-                    }
-                );
+        <p className="form-hint">PDF or Word documents, up to 5MB.</p>
 
-            alert(
-                "Resume Uploaded Successfully"
-            );
+        <input
+          type="file"
+          accept=".pdf,.doc,.docx"
+          onChange={(e) => setFile(e.target.files[0])}
+        />
 
-            console.log(res.data);
-
-        } catch (error) {
-
-            console.log(error);
-
-            alert("Upload Failed");
-
-        }
-
-    };
-
-    return (
-
-        <div>
-
-            <h2>Upload Resume</h2>
-
-            <input
-                type="file"
-                onChange={(e) =>
-                    setFile(
-                        e.target.files[0]
-                    )
-                }
-            />
-
-            <br />
-            <br />
-
-            <button
-                onClick={uploadResume}
-            >
-                Upload Resume
-            </button>
-
-        </div>
-
-    );
-
+        <button
+          className="btn btn-primary"
+          onClick={uploadResume}
+          disabled={uploading}
+        >
+          {uploading ? "Uploading..." : "Upload Resume"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default ResumeUpload;

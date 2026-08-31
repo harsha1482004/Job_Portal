@@ -1,34 +1,10 @@
-function ErrorMessage({
-
-    message
-
-}) {
-
+function ErrorMessage({ message }) {
     return (
-
-        <div
-            style={{
-                textAlign: "center",
-                marginTop: "20px"
-            }}
-        >
-
-            <h3>
-
-                Error
-
-            </h3>
-
-            <p>
-
-                {message}
-
-            </p>
-
+        <div className="error-box">
+            <h3>Something went wrong</h3>
+            <p>{message}</p>
         </div>
-
     );
-
 }
 
 export default ErrorMessage;

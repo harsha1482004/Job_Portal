@@ -2,13 +2,16 @@ function JobCard({ job }) {
 
     return (
 
-        <div>
+        <div className="job-card-body">
 
             <h3>{job.title}</h3>
 
-            <p>{job.company}</p>
+            <p className="job-card-company">{job.company}</p>
 
-            <p>{job.location}</p>
+            <p className="job-card-meta">
+                {job.location}
+                {job.salary ? ` \u00b7 \u20b9${job.salary.toLocaleString()}` : ""}
+            </p>
 
         </div>
 

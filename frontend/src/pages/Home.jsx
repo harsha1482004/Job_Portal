@@ -1,30 +1,38 @@
 import { Link } from "react-router-dom";
+import { useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
 
 export default function Home() {
+
+    const { user } = useContext(AuthContext);
+
     return (
-        <div>
-            <h1>Welcome to Job Portal</h1>
+        <div className="hero">
+            <div className="hero-content">
+                <h1>Find your next opportunity</h1>
 
-            <p>
-                Find Jobs, Apply Jobs,
-                Schedule Interviews
-            </p>
+                <p>
+                    Search jobs, apply in a click, and track your
+                    interviews all in one place.
+                </p>
 
-            <Link to="/jobs">
-                Browse Jobs
-            </Link>
+                <div className="hero-actions">
+                    <Link className="btn btn-primary" to="/jobs">
+                        Browse Jobs
+                    </Link>
 
-            <br /><br />
-
-            <Link to="/login">
-                Login
-            </Link>
-
-            <br /><br />
-
-            <Link to="/register">
-                Register
-            </Link>
+                    {!user && (
+                        <>
+                            <Link className="btn btn-secondary" to="/register">
+                                Get Started
+                            </Link>
+                            <Link className="btn btn-outline" to="/login">
+                                Login
+                            </Link>
+                        </>
+                    )}
+                </div>
+            </div>
         </div>
     );
 }

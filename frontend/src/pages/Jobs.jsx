@@ -1,37 +1,48 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import api from "../services/api";
+import Loader from "../components/Loader";
+import ErrorMessage from "../components/ErrorMessage";
+import JobCard from "../components/JobCard";
 
 function Jobs() {
 
     const [jobs, setJobs] = useState([]);
-
     const [loading, setLoading] = useState(true);
-
     const [error, setError] = useState("");
-
-    const [keyword,setKeyword] = useState("");
-    const [page,setPage] = useState(1);
+    const [keyword, setKeyword] = useState("");
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     useEffect(() => {
         fetchJobs();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [keyword, page]);
+
+    // Reset back to page 1 whenever the search term changes, otherwise
+    // a user searching from page 3 could land on an empty results page.
+    useEffect(() => {
+        setPage(1);
     }, [keyword]);
 
     const fetchJobs = async () => {
 
         try {
 
-            const res =
-                await api.get(
-                    `/jobs?keyword=${keyword}`
-                );
+            setLoading(true);
+            setError("");
+
+            const res = await api.get(
+                `/jobs?keyword=${encodeURIComponent(keyword)}&page=${page}`
+            );
 
             setJobs(res.data.jobs);
+            setTotalPages(res.data.totalPages || 1);
 
         } catch (err) {
 
-            setError(
-                "Failed to Load Jobs"
-            );
+            setError("Failed to Load Jobs");
 
         } finally {
 
@@ -41,84 +52,84 @@ function Jobs() {
 
     };
 
-    if (loading) {
-
-        return <h2>Loading Jobs...</h2>;
-
-    }
-
-    if (error) {
-
-        return <h2>{error}</h2>;
-
-    }
-
     const saveJob = async (jobId) => {
 
-            const token =
-                localStorage.getItem(
-                    "token"
-                );
-
-            await api.post(
-                `/jobs/save/${jobId}`,
-                {},
-                {
-                    headers: {
-                        Authorization:token
-                    }
-                }
+        try {
+            await api.post(`/jobs/save/${jobId}`, {});
+            toast.success("Job Saved");
+        } catch (err) {
+            toast.error(
+                err.response?.data?.message || "Failed to save job"
             );
-
-            alert("Saved");
-        };
+        }
+    };
 
     return (
 
-        <div>
+        <div className="container">
 
             <h1>Jobs</h1>
 
             <input
-                placeholder="Search Jobs"
+                className="search-input"
+                placeholder="Search Jobs by title..."
                 value={keyword}
-                onChange={(e) =>
-                    setKeyword(
-                        e.target.value
-                    )}
+                onChange={(e) => setKeyword(e.target.value)}
             />
 
-            {
-                jobs.map(job => (
+            {loading && <Loader />}
 
-                    <div key={job._id}>
+            {!loading && error && <ErrorMessage message={error} />}
 
-                        <h3>{job.title}</h3>
+            {!loading && !error && jobs.length === 0 && (
+                <p className="empty-state">No jobs found.</p>
+            )}
 
-                        <p>{job.company}</p>
+            {!loading && !error && (
+                <div className="job-list">
+                    {jobs.map(job => (
+                        <div className="job-card" key={job._id}>
+                            <JobCard job={job} />
+                            <div className="job-card-actions">
+                                <Link
+                                    className="btn btn-secondary"
+                                    to={`/jobs/${job._id}`}
+                                >
+                                    View Details
+                                </Link>
+                                <button
+                                    className="btn btn-outline"
+                                    onClick={() => saveJob(job._id)}
+                                >
+                                    Save Job
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
 
-                        <button onClick={() => saveJob(job._id)}>
-                            Save Job
-                        </button>
+            {!loading && !error && jobs.length > 0 && (
+                <div className="pagination">
+                    <button
+                        className="btn btn-outline"
+                        onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                        disabled={page <= 1}
+                    >
+                        Previous
+                    </button>
 
-                        <button
-                            onClick={() =>
-                                setPage(page - 1)}
-                        >
-                            Previous
-                        </button>
+                    <span>Page {page} of {totalPages}</span>
 
-                        <button
-                            onClick={() =>
-                                setPage(page + 1)}
-                        >
-                            Next
-                        </button>
-
-                    </div>
-
-                ))
-            }
+                    <button
+                        className="btn btn-outline"
+                        onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+                        disabled={page >= totalPages}
+                    >
+                        Next
+                    </button>
+                </div>
+            )}
 
         </div>
 

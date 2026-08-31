@@ -1,120 +1,114 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import api from "../services/api";
 
 function Register() {
+  const navigate = useNavigate();
 
-    const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "student",
+  });
 
-    const [name, setName] = useState("");
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [role, setRole] = useState("student");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
 
-    const handleRegister = async () => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-        try {
+    if (formData.password.length < 6) {
+      setError("Password must be at least 6 characters");
+      return;
+    }
 
-            setLoading(true);
-            setError("");
+    try {
+      setLoading(true);
+      setError("");
 
-            await api.post("/users/register", {
-                name,
-                email,
-                password,
-                role
-            });
+      await api.post("/users/register", formData);
 
-            alert("Registration Successful");
+      toast.success("Registration Successful. Please log in.");
+      navigate("/login");
+    } catch (err) {
+      setError(err.response?.data?.message || "Registration Failed");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            navigate("/login");
+  return (
+    <div className="container">
+      <div className="form-card">
+        <h1>Register</h1>
 
-        } catch (err) {
+        {error && <p className="form-error">{error}</p>}
 
-            setError(
-                err.response?.data?.message ||
-                "Registration Failed"
-            );
+        <form onSubmit={handleSubmit}>
+          <input
+            type="text"
+            name="name"
+            placeholder="Full Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
 
-        } finally {
+          <input
+            type="email"
+            name="email"
+            placeholder="Email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+          />
 
-            setLoading(false);
-
-        }
-
-    };
-
-    return (
-
-        <div>
-
-            <h1>Register</h1>
-
-            {error && <p>{error}</p>}
-
+          <div className="password-container">
             <input
-                type="text"
-                placeholder="Name"
-                onChange={(e) =>
-                    setName(e.target.value)
-                }
+              type={showPassword ? "text" : "password"}
+              name="password"
+              placeholder="Password (min. 6 characters)"
+              value={formData.password}
+              onChange={handleChange}
+              required
             />
 
-            <br /><br />
-
-            <input
-                type="email"
-                placeholder="Email"
-                onChange={(e) =>
-                    setEmail(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <input
-                type="password"
-                placeholder="Password"
-                onChange={(e) =>
-                    setPassword(e.target.value)
-                }
-            />
-
-            <br /><br />
-
-            <select
-                onChange={(e) =>
-                    setRole(e.target.value)
-                }
+            <span
+              className="eye-icon"
+              onClick={() => setShowPassword(!showPassword)}
             >
-                <option value="student">
-                    Student
-                </option>
+              👁
+            </span>
+          </div>
 
-                <option value="recruiter">
-                    Recruiter
-                </option>
-            </select>
+          <select name="role" value={formData.role} onChange={handleChange}>
+            <option value="student">Student</option>
+            <option value="recruiter">Recruiter</option>
+          </select>
 
-            <br /><br />
+          <button className="btn btn-primary" type="submit" disabled={loading}>
+            {loading ? "Registering..." : "Register"}
+          </button>
+        </form>
 
-            <button
-                onClick={handleRegister}
-                disabled={loading}
-            >
-                {
-                    loading
-                        ? "Registering..."
-                        : "Register"
-                }
-            </button>
-
-        </div>
-
-    );
+        <p className="form-hint">
+          Already have an account? <Link to="/login">Login</Link>
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export default Register;
+
+

@@ -1,129 +1,76 @@
-import {
-    useEffect,
-    useState
-}
-from "react";
+import { useEffect, useState } from "react";
 
-import Loader
-from "../components/Loader";
+import Loader from "../components/Loader";
+import ErrorMessage from "../components/ErrorMessage";
 
-import ErrorMessage
-from "../components/ErrorMessage";
+import api from "../services/api";
 
-import api
-from "../services/api";
+function Notifications() {
 
-function Notifications(){
+    const [notifications, setNotifications] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-    const [
-        notifications,
-        setNotifications
-    ] = useState([]);
-
-    const [loading,
-        setLoading] =
-        useState(true);
-
-    const [error,
-        setError] =
-        useState("");
-
-    useEffect(()=>{
-
+    useEffect(() => {
         fetchNotifications();
+    }, []);
 
-    },[]);
+    const fetchNotifications = async () => {
 
-    const fetchNotifications =
-    async()=>{
+        try {
 
-        try{
+            setLoading(true);
+            setError("");
 
-            const token =
-            localStorage.getItem(
-                "token"
-            );
+            const res = await api.get("/notifications");
 
-            const res =
-            await api.get(
-
-                "/notifications",
-
-                {
-                    headers:{
-                        Authorization:
-                        `Bearer ${token}`
-                    }
-                }
-
-            );
-
-            setNotifications(
-                res.data.notifications
-            );
+            setNotifications(res.data.notifications || []);
 
         }
 
-        catch(error){
-
-            console.log(error);
-
+        catch (err) {
+            setError(
+                err.response?.data?.message || "Failed to load notifications"
+            );
+        } finally {
+            setLoading(false);
         }
 
     };
 
     if (loading) {
-
         return <Loader />;
-
     }
 
     if (error) {
-
         return (
             <ErrorMessage
                 message={error}
             />
         );
-
     }
 
-    return(
+    return (
 
-        <div>
+        <div className="container">
 
-            <h1>
+            <h1>Notifications</h1>
 
-                Notifications
-
-            </h1>
+            {notifications.length === 0 && (
+                <p className="empty-state">You have no notifications.</p>
+            )}
 
             {
-
                 notifications.map(
-
-                    notification=>(
-
+                    notification => (
                         <div
-                            key={
-                                notification._id
-                            }
+                            className={`list-item ${notification.isRead ? "" : "unread"}`}
+                            key={notification._id}
                         >
-
-                            <p>
-
-                                {
-                                    notification.message
-                                }
-
-                            </p>
-
+                            <p>{notification.message}</p>
                         </div>
-
                     )
-
                 )
-
             }
 
         </div>
